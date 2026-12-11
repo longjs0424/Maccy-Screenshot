@@ -18,6 +18,24 @@
 | --- | --- |
 | 选区压暗、八向控制点、像素尺寸、画笔/矩形/箭头、6 色调色板 | Vision 本地识别，表格可还原为 Markdown / TSV |
 
+## 下载 / Download
+
+**→ [Releases](../../releases)** 下载 `Maccy-<version>.dmg`（Apple Silicon，macOS 14+）
+
+1. 打开 DMG，把 **Maccy.app** 拖进「应用程序」
+2. 首次打开：Finder 里**右键 Maccy.app → 打开 → 再点「打开」**（ad-hoc 签名，未经 Apple 公证）
+   若提示「已损坏」：`xattr -dr com.apple.quarantine /Applications/Maccy.app`
+3. 系统设置 → 隐私与安全性 → **屏幕录制** → 勾选 Maccy（截图需要）
+
+| 快捷键 | 作用 |
+| --- | --- |
+| **⇧⌘C** | 打开剪贴板历史（原功能） |
+| **⌥⌘S** | 截图（可在 设置 → 通用 → 截图 修改） |
+| ↩ / ⌘S / ⌘T / ⌘O / Esc | 复制 · 存 PNG · 钉图 · 识别文字 · 取消 |
+
+> 已关闭自动更新：本分支不会被官方版本覆盖，升级请手动下载新包。
+> 中文完整说明见 [README.zh-CN.md](README.zh-CN.md)。
+
 ---
 
 > [!WARNING]

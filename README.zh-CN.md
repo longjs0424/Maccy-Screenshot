@@ -1,3 +1,60 @@
+# Maccy · 截图版（分支）
+
+> 基于 [Maccy](https://github.com/p0deje/Maccy)：保留全部剪贴板历史功能，新增
+> **框选截图 → 标注 → 复制 / 保存 / 钉图 / OCR**。截图复制后直接进入 Maccy 的剪贴板历史。
+
+<p align="center">
+  <img src="docs/images/icon.png" width="88" alt="icon"><br>
+  <img src="docs/images/overlay.png" width="620" alt="screenshot overlay">
+</p>
+
+## 下载 / 安装
+
+**→ [Releases](../../releases)** 下载 `Maccy-<version>.dmg`（Apple Silicon，macOS 14 及以上）
+
+1. 打开 DMG，把 **Maccy.app** 拖到「应用程序」文件夹
+2. 首次打开：在 Finder 里**右键 Maccy.app → 打开 → 再点一次「打开」**
+   本 App 使用免费 ad-hoc 签名，没有 Apple 公证，所以需要这样绕过 Gatekeeper；
+   若系统提示「已损坏」，在终端执行：`xattr -dr com.apple.quarantine /Applications/Maccy.app`
+3. 系统设置 → 隐私与安全性 → **屏幕录制** → 勾选 Maccy（否则截图会失败）
+
+## 新增功能
+
+| 功能 | 说明 |
+| --- | --- |
+| 框选截图 | `⌥⌘S` 触发，全屏冻结画面 + 压暗，八向控制点调整，实时显示像素尺寸 |
+| 标注 | 画笔 / 矩形 / 箭头，6 色调色板，`⌘Z` 撤销，方向键微调选区 |
+| 复制即入历史 | `↩` 复制后直接进入 Maccy 剪贴板历史，随时 `⌘V` |
+| 保存 | `⌘S` 存为 PNG |
+| 钉图 | `⌘T` 钉在屏幕最上层，滚轮缩放，双击关闭 |
+| OCR | `⌘O` 本地 Vision 识别，中英混排；表格可还原为 Markdown / TSV |
+
+快捷键可在 **设置 → 通用 → 截图** 中修改。
+
+## 实现与构建
+
+- 截图是独立模块 `Maccy/Screenshot/`（10 个文件），不改动任何原有剪贴板逻辑
+- 详细实现、与 Windows 版 sniplite 的 API 映射、验证记录：[SCREENSHOT.md](SCREENSHOT.md)
+- 构建需要 Xcode：
+
+```bash
+./scripts/build-with-xcode.sh --release   # 构建
+./scripts/make-release.sh                 # 打包成 DMG / ZIP
+./scripts/publish.sh                      # 推送并发布 Release
+```
+
+## 说明
+
+- 仅支持 Apple Silicon（arm64）；如需 Intel 版需自行用 Xcode 改架构重编
+- 已关闭自动更新，避免被官方版本覆盖
+- 基于 Maccy，遵循 MIT 许可，原作者 Alexey Rodionov；截图模块为本分支新增
+
+---
+
+## 关于上游 Maccy
+
+以下为 [Maccy](https://github.com/p0deje/Maccy) 原版说明。
+
 > [!WARNING]
 > **警惕仿冒 Maccy 的虚假网站。** 恶意网站（例如 `maccyapp.net` 和 `maccyapp.com`）会分发伪装成 Maccy 的恶意软件。[**maccy.app**](https://maccy.app) 是**唯一**官方网站。
 
