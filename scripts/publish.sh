@@ -23,7 +23,7 @@ echo "==> 已登录：$("$GH" api user -q .login)"
 if git remote get-url origin >/dev/null 2>&1; then
   echo "==> 已有 origin：$(git remote get-url origin)"
 else
-  echo "==> 创建仓库 $REPO（$VISIBILITY）并推送"
+  echo "==> 创建仓库 ${REPO}（${VISIBILITY}）并推送"
   "$GH" repo create "$REPO" "$VISIBILITY" --source=. --remote=origin --push
 fi
 

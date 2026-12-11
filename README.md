@@ -9,6 +9,15 @@
 >
 > 本分支已关闭自动更新（避免被官方版本覆盖），升级请手动下载新包。
 
+<p align="center">
+  <img src="docs/images/icon.png" width="96" alt="icon"><br>
+  <img src="docs/images/overlay.png" width="640" alt="screenshot overlay">
+</p>
+
+| 框选 + 标注 | 文字识别 |
+| --- | --- |
+| 选区压暗、八向控制点、像素尺寸、画笔/矩形/箭头、6 色调色板 | Vision 本地识别，表格可还原为 Markdown / TSV |
+
 ---
 
 > [!WARNING]
