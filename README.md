@@ -33,6 +33,16 @@
 | **⌥⌘S** | 截图（可在 设置 → 通用 → 截图 修改） |
 | ↩ / ⌘S / ⌘T / ⌘O / Esc | 复制 · 存 PNG · 钉图 · 识别文字 · 取消 |
 
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| No icon in the Dock | Maccy is a menu bar app (`LSUIElement`); it never shows in the Dock or ⌘Tab | The icon lives in the menu bar at the top-right. If the menu bar is set to auto-hide, move the pointer to the very top edge |
+| Spotlight / Launchpad cannot find it | The downloaded app carries `com.apple.quarantine`, so macOS runs it from a randomized `AppTranslocation` path and does not index it | `xattr -dr com.apple.quarantine /Applications/Maccy.app` then `mdimport /Applications/Maccy.app` |
+| "App is damaged" / "cannot be verified" | Ad-hoc signature, not notarized | Right-click → Open → Open, or run the `xattr` command above |
+| ⌥⌘S does nothing | Screen Recording permission missing, or the shortcut is taken | System Settings → Privacy & Security → Screen Recording → enable Maccy; the shortcut is editable in Settings → General → Screenshot |
+| Several copies of Maccy | Same bundle id installed in multiple places | Keep only `/Applications/Maccy.app` |
+
 > 已关闭自动更新：本分支不会被官方版本覆盖，升级请手动下载新包。
 > 中文完整说明见 [README.zh-CN.md](README.zh-CN.md)。
 

@@ -31,6 +31,16 @@
 
 快捷键可在 **设置 → 通用 → 截图** 中修改。
 
+## 常见问题
+
+| 症状 | 原因 | 解决 |
+| --- | --- | --- |
+| Dock 里没有图标 | Maccy 是**菜单栏应用**（`LSUIElement`），设计上不进 Dock 和 ⌘Tab | 图标在屏幕右上角菜单栏；若开了「自动隐藏菜单栏」，鼠标移到屏幕最顶端即可看到 |
+| 聚焦（⌘Space）/启动台搜不到 | 下载来的 App 带 `com.apple.quarantine` 隔离标记，系统会把它在 `/private/var/folders/.../AppTranslocation/` 临时路径下运行，导致没进索引 | `xattr -dr com.apple.quarantine /Applications/Maccy.app`，再 `mdimport /Applications/Maccy.app`，然后重开 App |
+| 打开提示「已损坏」/「无法验证开发者」 | 免费 ad-hoc 签名，没有 Apple 公证 | Finder 里右键 Maccy.app → 打开 → 再点「打开」；或执行上面的 `xattr` 命令 |
+| 按 ⌥⌘S 没反应 | 没有屏幕录制权限，或快捷键被别的软件占用 | 系统设置 → 隐私与安全性 → 屏幕录制 → 勾选 Maccy；快捷键可在 设置 → 通用 → 截图 改 |
+| 启动台里出现多个 Maccy | 同一 Bundle ID 有多份副本（构建目录、安装目录） | 只保留 `/Applications/Maccy.app`，删掉其它副本 |
+
 ## 实现与构建
 
 - 截图是独立模块 `Maccy/Screenshot/`（10 个文件），不改动任何原有剪贴板逻辑
