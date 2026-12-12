@@ -31,6 +31,16 @@ final class ScreenshotOverlayView: NSView {
 
   private(set) var selection: CGRect?
   private var annotations: [ScreenshotAnnotation] = []
+  private var selectedAnnotation: Int?
+  private var dragGrab: AnnotationGrab?
+  private var dragAnchorPoint: CGPoint = .zero
+  private var dragOriginalPoints: [CGPoint] = []
+
+  /// 标注的可拖拽部位
+  private enum AnnotationGrab {
+    case start, end
+    case corner(Int)
+  }
   private var inProgress: ScreenshotAnnotation?
 
   private var tool: ScreenshotTool = .move
@@ -38,6 +48,8 @@ final class ScreenshotOverlayView: NSView {
 
   private enum DragMode {
     case none, create, move, resize(ScreenshotGeometry.Handle), draw
+    case annotationPoint(Int, AnnotationGrab)
+    case annotationBody(Int)
   }
 
   private var dragMode: DragMode = .none
@@ -113,6 +125,7 @@ final class ScreenshotOverlayView: NSView {
     for annotation in annotations {
       annotation.draw()
     }
+    drawAnnotationSelection()
     inProgress?.draw()
   }
 
@@ -234,6 +247,26 @@ final class ScreenshotOverlayView: NSView {
       return
     }
 
+    // 已选中标注的控制点
+    if let index = selectedAnnotation, index < annotations.count,
+       let grab = grabPoint(of: annotations[index], near: point) {
+      beginAnnotationDrag(index: index, grab: grab, at: point)
+      return
+    }
+
+    // 点中任意标注本体：选中并整体拖动
+    if let index = annotationIndex(at: point) {
+      selectedAnnotation = index
+      beginAnnotationDrag(index: index, grab: nil, at: point)
+      needsDisplay = true
+      return
+    }
+
+    if selectedAnnotation != nil {
+      selectedAnnotation = nil
+      needsDisplay = true
+    }
+
     if selection.contains(point), tool != .move {
       dragMode = .draw
       dragStart = point
@@ -289,6 +322,23 @@ final class ScreenshotOverlayView: NSView {
       selection = ScreenshotGeometry.resize(selectionAtDragStart, handle: handle, to: point)
     case .draw:
       inProgress?.points.append(point)
+    case .annotationPoint(let index, let grab):
+      guard index < annotations.count else { break }
+      switch grab {
+      case .start:
+        annotations[index].points[0] = point
+      case .end:
+        if !annotations[index].points.isEmpty {
+          annotations[index].points[annotations[index].points.count - 1] = point
+        }
+      case .corner:
+        annotations[index].points = [dragAnchorPoint, point]
+      }
+    case .annotationBody(let index):
+      guard index < annotations.count else { break }
+      let dx = point.x - dragStart.x
+      let dy = point.y - dragStart.y
+      annotations[index].points = dragOriginalPoints.map { CGPoint(x: $0.x + dx, y: $0.y + dy) }
     case .none:
       break
     }
@@ -321,8 +371,13 @@ final class ScreenshotOverlayView: NSView {
     case .draw:
       if let inProgress, inProgress.points.count > 1 {
         annotations.append(inProgress)
+        selectedAnnotation = annotations.count - 1
       }
       inProgress = nil
+    case .annotationPoint(let index, let grab):
+      normalizeAnnotation(at: index, grab: grab)
+    case .annotationBody:
+      break
     case .move, .none:
       break
     }
@@ -446,9 +501,159 @@ final class ScreenshotOverlayView: NSView {
     return true
   }
 
+  // MARK: - 标注选中与编辑
+
+  private func beginAnnotationDrag(index: Int, grab: AnnotationGrab?, at point: CGPoint) {
+    guard index < annotations.count else { return }
+    dragStart = point
+    dragGrab = grab
+    dragOriginalPoints = annotations[index].points
+
+    if let grab {
+      if case .corner(let corner) = grab, annotations[index].points.count >= 2 {
+        let rect = ScreenshotGeometry.rect(from: annotations[index].points[0],
+                                           to: annotations[index].points[1])
+        dragAnchorPoint = Self.oppositeCorner(of: rect, corner: corner)
+      }
+      dragMode = .annotationPoint(index, grab)
+    } else {
+      dragMode = .annotationBody(index)
+    }
+  }
+
+  private static func oppositeCorner(of rect: CGRect, corner: Int) -> CGPoint {
+    switch corner {
+    case 0: return CGPoint(x: rect.maxX, y: rect.minY)  // 拖左上 → 固定右下
+    case 1: return CGPoint(x: rect.minX, y: rect.minY)  // 拖右上 → 固定左下
+    case 2: return CGPoint(x: rect.minX, y: rect.maxY)  // 拖右下 → 固定左上
+    default: return CGPoint(x: rect.maxX, y: rect.maxY) // 拖左下 → 固定右上
+    }
+  }
+
+  /// 鼠标是否落在已选标注的控制点上
+  private func grabPoint(of annotation: ScreenshotAnnotation,
+                         near point: CGPoint) -> AnnotationGrab? {
+    switch annotation.tool {
+    case .arrow:
+      guard let first = annotation.points.first, let last = annotation.points.last else { return nil }
+      if hypot(point.x - first.x, point.y - first.y) <= 14 { return .start }
+      if hypot(point.x - last.x, point.y - last.y) <= 14 { return .end }
+    case .rect:
+      guard annotation.points.count >= 2 else { return nil }
+      let rect = ScreenshotGeometry.rect(from: annotation.points[0], to: annotation.points[1])
+      let corners = Self.corners(of: rect)
+      for (index, corner) in corners.enumerated()
+      where hypot(point.x - corner.x, point.y - corner.y) <= 14 {
+        return .corner(index)
+      }
+    case .pen, .move:
+      break
+    }
+    return nil
+  }
+
+  private static func corners(of rect: CGRect) -> [CGPoint] {
+    [CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY),
+     CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.minX, y: rect.minY)]
+  }
+
+  /// 命中最上层的标注
+  private func annotationIndex(at point: CGPoint) -> Int? {
+    for index in annotations.indices.reversed() where hitsBody(annotations[index], point) {
+      return index
+    }
+    return nil
+  }
+
+  private func hitsBody(_ annotation: ScreenshotAnnotation, _ point: CGPoint) -> Bool {
+    switch annotation.tool {
+    case .rect:
+      guard annotation.points.count >= 2 else { return false }
+      let rect = ScreenshotGeometry.rect(from: annotation.points[0], to: annotation.points[1])
+      return rect.insetBy(dx: -6, dy: -6).contains(point)
+    case .arrow:
+      guard let start = annotation.points.first, let end = annotation.points.last else { return false }
+      return Self.distance(from: point, toSegment: start, end) <= 12
+    case .pen:
+      return annotation.points.contains { hypot($0.x - point.x, $0.y - point.y) <= 10 }
+    case .move:
+      return false
+    }
+  }
+
+  private static func distance(from point: CGPoint, toSegment start: CGPoint, _ end: CGPoint) -> CGFloat {
+    let dx = end.x - start.x
+    let dy = end.y - start.y
+    let lengthSquared = dx * dx + dy * dy
+    guard lengthSquared > 0.0001 else { return hypot(point.x - start.x, point.y - start.y) }
+    var t = ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared
+    t = min(max(t, 0), 1)
+    let projection = CGPoint(x: start.x + t * dx, y: start.y + t * dy)
+    return hypot(point.x - projection.x, point.y - projection.y)
+  }
+
+  private func bounds(of annotation: ScreenshotAnnotation) -> CGRect {
+    guard let first = annotation.points.first else { return .zero }
+    var rect = CGRect(origin: first, size: .zero)
+    for point in annotation.points.dropFirst() {
+      rect = rect.union(CGRect(origin: point, size: .zero))
+    }
+    return rect
+  }
+
+  private func grabPoints(of annotation: ScreenshotAnnotation) -> [CGPoint] {
+    switch annotation.tool {
+    case .arrow:
+      return [annotation.points.first, annotation.points.last].compactMap { $0 }
+    case .rect:
+      guard annotation.points.count >= 2 else { return [] }
+      return Self.corners(of: ScreenshotGeometry.rect(from: annotation.points[0],
+                                                      to: annotation.points[1]))
+    case .pen, .move:
+      return []
+    }
+  }
+
+  private func drawAnnotationSelection() {
+    guard let index = selectedAnnotation, index < annotations.count else { return }
+    let annotation = annotations[index]
+    guard !annotation.points.isEmpty else { return }
+
+    let box = bounds(of: annotation).insetBy(dx: -6, dy: -6)
+    NSColor.controlAccentColor.setStroke()
+    let path = NSBezierPath(rect: box)
+    path.lineWidth = 1
+    let pattern: [CGFloat] = [4, 3]
+    path.setLineDash(pattern, count: 2, phase: 0)
+    path.stroke()
+
+    for point in grabPoints(of: annotation) {
+      let rect = CGRect(x: point.x - 4, y: point.y - 4, width: 8, height: 8)
+      NSColor.white.setFill()
+      NSBezierPath(ovalIn: rect).fill()
+      NSColor.controlAccentColor.setStroke()
+      let circle = NSBezierPath(ovalIn: rect)
+      circle.lineWidth = 1
+      circle.stroke()
+    }
+  }
+
+  /// 矩形拖角后把两个对角点规范成正矩形
+  private func normalizeAnnotation(at index: Int, grab: AnnotationGrab) {
+    guard index < annotations.count else { return }
+    guard case .corner = grab, annotations[index].points.count >= 2 else { return }
+    let rect = ScreenshotGeometry.rect(from: annotations[index].points[0],
+                                       to: annotations[index].points[1])
+    annotations[index].points = [CGPoint(x: rect.minX, y: rect.minY),
+                                 CGPoint(x: rect.maxX, y: rect.maxY)]
+  }
+
   func undo() {
     if inProgress != nil {
       inProgress = nil
+    } else if let index = selectedAnnotation, index < annotations.count {
+      annotations.remove(at: index)
+      selectedAnnotation = nil
     } else if !annotations.isEmpty {
       annotations.removeLast()
     }
@@ -467,10 +672,21 @@ final class ScreenshotOverlayView: NSView {
     )
   }
 
+  // MARK: - 测试钩子（供验收台调用，不影响正常使用）
+
+  func debugSelectTool(_ tool: ScreenshotTool) {
+    self.tool = tool
+  }
+
+  var debugAnnotations: [ScreenshotAnnotation] { annotations }
+
+  var debugSelectedIndex: Int? { selectedAnnotation }
+
   /// 离屏预览用：不经过鼠标也能摆好选区与标注。
   func configureForPreview(selection: CGRect, annotations: [ScreenshotAnnotation]) {
     self.selection = selection
     self.annotations = annotations
+    self.selectedAnnotation = annotations.isEmpty ? nil : annotations.count - 1
     needsDisplay = true
     updateToolbar()
   }
