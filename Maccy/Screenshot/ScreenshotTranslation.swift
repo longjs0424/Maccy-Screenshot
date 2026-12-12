@@ -90,9 +90,10 @@ nonisolated enum ScreenshotTargetLanguage {
     return Locale.Language(identifier: String(preferred.prefix(2)))
   }
 
-  /// 如果截图本来就是目标语言（比如中文系统截了中文），就反过来译成英文，
-  /// 否则「中文译成中文」毫无意义。
-  static func resolve(for texts: [String]) -> (target: Locale.Language, reversed: Bool) {
+  /// 自己判定源语言并给出目标语言，不交给框架猜。
+  /// 之前交给框架自动识别，中英混排的界面（Tailscale、DNS 之类）会被判成英文，
+  /// 而我们又要求译成英文，于是「en → en」这种不支持的语言对被拒绝（TranslationErrorDomain 11）。
+  static func resolve(for texts: [String]) -> (source: Locale.Language, target: Locale.Language) {
     let sample = texts.joined().prefix(400)
     var cjk = 0
     var latin = 0
@@ -107,10 +108,16 @@ nonisolated enum ScreenshotTargetLanguage {
     let userIsChinese = userLanguage.minimalIdentifier.hasPrefix("zh")
     let textIsChinese = cjk > latin
 
-    if userIsChinese && textIsChinese {
-      return (Locale.Language(identifier: "en"), true)
+    let source = Locale.Language(identifier: textIsChinese ? "zh-Hans" : "en")
+    var target = userLanguage
+
+    // 源语言和目标语言不能相同
+    if source.minimalIdentifier == target.minimalIdentifier {
+      target = Locale.Language(identifier: userIsChinese ? "en" : "zh-Hans")
     }
-    return (userLanguage, false)
+
+    // 中文系统看中文 → 译成英文；中文系统看英文 → 译成中文；其余按用户语言
+    return (source, target)
   }
 }
 

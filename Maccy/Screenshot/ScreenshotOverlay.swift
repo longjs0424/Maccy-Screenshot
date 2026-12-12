@@ -560,8 +560,9 @@ final class ScreenshotOverlayController {
           self.view.setTranslationError("没有识别到文字")
           return
         }
-        let target = ScreenshotTargetLanguage.resolve(for: blocks.map(\.text)).target
-        let task = ScreenshotTranslationTask(source: nil, target: target)
+        let languagePair = ScreenshotTargetLanguage.resolve(for: blocks.map(\.text))
+        NSLog("sniplite: translate \(languagePair.source.minimalIdentifier) → \(languagePair.target.minimalIdentifier)")
+        let task = ScreenshotTranslationTask(source: languagePair.source, target: languagePair.target)
         self.translationTask = task
         task.run(texts: blocks.map(\.text), host: self.view) { [weak self] result in
           guard let self else { return }
@@ -576,6 +577,7 @@ final class ScreenshotOverlayController {
             }
             self.view.setTranslationImage(composed)
           case .failure(let error):
+            NSLog("sniplite: translation failed: \(error)")
             self.view.setTranslationError(error.localizedDescription)
           }
         }
