@@ -12,7 +12,7 @@ nonisolated struct ScreenshotTextBlock: Sendable {
 
 /// 把逐行 OCR 结果合并成段落，翻译按段落走，视觉上才像微信的截图翻译。
 nonisolated enum ScreenshotBlockBuilder {
-  static func blocks(from items: [ScreenshotOCRItem], mergeGapRatio: CGFloat = 1.25) -> [ScreenshotTextBlock] {
+  static func blocks(from items: [ScreenshotOCRItem], mergeGapRatio: CGFloat = 0.45) -> [ScreenshotTextBlock] {
     let lines = items.compactMap { item -> (text: String, box: CGRect)? in
       let trimmed = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !trimmed.isEmpty else { return nil }

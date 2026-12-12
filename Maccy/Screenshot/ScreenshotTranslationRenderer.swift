@@ -147,7 +147,11 @@ enum ScreenshotTranslationRenderer {
   }
 
   /// 位图上下文本身就是 y 向上，AppKit 会按上下文方向排版，不需要再翻转。
+  /// 画之前裁剪到文字块内，避免译文过长时压到相邻内容。
   private static func draw(_ attributed: NSAttributedString, in rect: CGRect) {
+    NSGraphicsContext.saveGraphicsState()
+    NSBezierPath(rect: rect).addClip()
     attributed.draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading])
+    NSGraphicsContext.restoreGraphicsState()
   }
 }
