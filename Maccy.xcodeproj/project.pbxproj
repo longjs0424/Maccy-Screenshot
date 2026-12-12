@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CB7749BFE9C32FAD11570C50 /* ScreenshotTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57F1B6ADB4F609DF790E37AD /* ScreenshotTranslation.swift */; };
+		3CC4C7C4FCB295EB9587EB54 /* ScreenshotTranslationRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44CA20875293EAF9A1F3BC60 /* ScreenshotTranslationRenderer.swift */; };
+		6BBE8E3B71320EBF7C1B29E4 /* ScreenshotTranslationWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA6AA9AF2A5721B237AEC6E6 /* ScreenshotTranslationWindow.swift */; };
 		B9A50D8E8712CC7B2ED7F54E /* ScreenshotGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F94E14F652212362AB28CB1 /* ScreenshotGeometry.swift */; };
 		A8F7B2C13FE5D57DF6847C8A /* ScreenshotAnnotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2AA3E58084D47D2268DED2C /* ScreenshotAnnotation.swift */; };
 		D0494819F22F10DD2B3A8BA1 /* ScreenshotRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4839C1794E522F1AA6860C /* ScreenshotRenderer.swift */; };
@@ -207,6 +210,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		57F1B6ADB4F609DF790E37AD /* ScreenshotTranslation.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScreenshotTranslation.swift; sourceTree = "<group>"; };
+		44CA20875293EAF9A1F3BC60 /* ScreenshotTranslationRenderer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScreenshotTranslationRenderer.swift; sourceTree = "<group>"; };
+		BA6AA9AF2A5721B237AEC6E6 /* ScreenshotTranslationWindow.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScreenshotTranslationWindow.swift; sourceTree = "<group>"; };
 		1F94E14F652212362AB28CB1 /* ScreenshotGeometry.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScreenshotGeometry.swift; sourceTree = "<group>"; };
 		B2AA3E58084D47D2268DED2C /* ScreenshotAnnotation.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScreenshotAnnotation.swift; sourceTree = "<group>"; };
 		9B4839C1794E522F1AA6860C /* ScreenshotRenderer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScreenshotRenderer.swift; sourceTree = "<group>"; };
@@ -676,6 +682,9 @@
 		278D23DD105E7F2EC823BDB4 /* Screenshot */ = {
 			isa = PBXGroup;
 			children = (
+				57F1B6ADB4F609DF790E37AD /* ScreenshotTranslation.swift */,
+				44CA20875293EAF9A1F3BC60 /* ScreenshotTranslationRenderer.swift */,
+				BA6AA9AF2A5721B237AEC6E6 /* ScreenshotTranslationWindow.swift */,
 				1F94E14F652212362AB28CB1 /* ScreenshotGeometry.swift */,
 				B2AA3E58084D47D2268DED2C /* ScreenshotAnnotation.swift */,
 				9B4839C1794E522F1AA6860C /* ScreenshotRenderer.swift */,
@@ -1197,6 +1206,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CB7749BFE9C32FAD11570C50 /* ScreenshotTranslation.swift in Sources */,
+				3CC4C7C4FCB295EB9587EB54 /* ScreenshotTranslationRenderer.swift in Sources */,
+				6BBE8E3B71320EBF7C1B29E4 /* ScreenshotTranslationWindow.swift in Sources */,
 				B9A50D8E8712CC7B2ED7F54E /* ScreenshotGeometry.swift in Sources */,
 				A8F7B2C13FE5D57DF6847C8A /* ScreenshotAnnotation.swift in Sources */,
 				D0494819F22F10DD2B3A8BA1 /* ScreenshotRenderer.swift in Sources */,

@@ -1,7 +1,7 @@
 import AppKit
 
 enum ScreenshotAction {
-  case copy, save, pin, ocr, cancel
+  case copy, save, pin, ocr, translate, cancel
 }
 
 /// 八向控制点 + 选区 + 工具栏的交互视图。
@@ -305,6 +305,8 @@ final class ScreenshotOverlayView: NSView {
         onAction?(.pin); return true
       case "o":
         onAction?(.ocr); return true
+      case "y":
+        onAction?(.translate); return true
       default:
         return false
       }

@@ -68,6 +68,8 @@ final class ScreenshotToolbarView: NSVisualEffectView {
 
     add(symbolButton("text.viewfinder", tooltip: "Recognize text (⌘O)",
                      action: #selector(ocrTapped)), width: 28, height: 24)
+    add(symbolButton("character.bubble", tooltip: "Translate (⌘Y)",
+                     action: #selector(translateTapped)), width: 28, height: 24)
     add(symbolButton("arrow.uturn.backward", tooltip: "Undo (⌘Z)",
                      action: #selector(undoTapped)), width: 28, height: 24)
 
@@ -169,6 +171,7 @@ final class ScreenshotToolbarView: NSVisualEffectView {
   }
 
   @objc private func ocrTapped() { onAction?(.ocr) }
+  @objc private func translateTapped() { onAction?(.translate) }
   @objc private func undoTapped() { onUndo?() }
   @objc private func copyTapped() { onAction?(.copy) }
   @objc private func saveTapped() { onAction?(.save) }

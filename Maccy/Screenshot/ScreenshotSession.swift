@@ -15,6 +15,7 @@ final class ScreenshotSession: NSObject, NSWindowDelegate {
 
   private var overlay: ScreenshotOverlayController?
   private var ocrWindow: ScreenshotOCRWindowController?
+  private var translationWindow: ScreenshotTranslationWindowController?
   private var pins: [ScreenshotPinPanel] = []
   private var isCapturing = false
 
@@ -93,6 +94,8 @@ final class ScreenshotSession: NSObject, NSWindowDelegate {
       pin(rep, scale: scale)
     case .ocr:
       recognize(rep)
+    case .translate:
+      runTranslation(rep)
     case .cancel:
       break
     }
@@ -156,6 +159,38 @@ final class ScreenshotSession: NSObject, NSWindowDelegate {
         controller.show(document: document)
       } catch {
         controller.showError(error.localizedDescription)
+      }
+    }
+  }
+
+  // MARK: - 截图翻译
+
+  /// 识别 → 合并段落 → 系统 Translation 框架翻译 → 译文原地盖回截图。
+  private func runTranslation(_ rep: NSBitmapImageRep) {
+    guard #available(macOS 15.0, *) else {
+      presentError(NSLocalizedString("Screenshot translation requires macOS 15 or later.", comment: ""))
+      return
+    }
+    guard let cgImage = ScreenshotRenderer.cgImage(rep) else { return }
+
+    let box = ScreenshotImageBox(image: cgImage)
+    Task { @MainActor in
+      do {
+        let document = try await ScreenshotOCRService.recognize(box)
+        let blocks = ScreenshotBlockBuilder.blocks(from: document.items)
+        guard !blocks.isEmpty else {
+          self.presentError(NSLocalizedString("No text found in the selection.", comment: ""))
+          return
+        }
+
+        let target = ScreenshotTargetLanguage.resolve(for: blocks.map(\.text)).target
+        let controller = ScreenshotTranslationWindowController(original: rep, blocks: blocks)
+        controller.onClose = { [weak self] in self?.translationWindow = nil }
+        self.translationWindow = controller
+        controller.show()
+        controller.startTranslation(source: nil, target: target)
+      } catch {
+        self.presentError(error.localizedDescription)
       }
     }
   }

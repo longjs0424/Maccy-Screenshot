@@ -6,7 +6,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 XCODE="/Applications/Xcode.app"
-VERSION="2.8.0-screenshot.1"
+VERSION="2.8.0-screenshot.2"
 DIST="$ROOT/dist"
 SRC_APP="$ROOT/build/DerivedData/Build/Products/Release/Maccy.app"
 STAGE="$DIST/stage"
