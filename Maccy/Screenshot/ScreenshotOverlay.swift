@@ -57,6 +57,7 @@ final class ScreenshotOverlayView: NSView {
   private var selectionAtDragStart: CGRect = .zero
 
   private var toolbar: ScreenshotToolbarView!
+  private var tracking: NSTrackingArea?
   private static let palette: [NSColor] = [
     .systemRed,
     .systemOrange,
@@ -77,6 +78,30 @@ final class ScreenshotOverlayView: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) {
     fatalError("init(coder:) is not supported")
+  }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    if let tracking { removeTrackingArea(tracking) }
+    let area = NSTrackingArea(rect: bounds,
+                              options: [.mouseMoved, .activeAlways, .inVisibleRect],
+                              owner: self)
+    addTrackingArea(area)
+    tracking = area
+  }
+
+  /// 悬停在形状上时给光标反馈：端点/角可缩放，本体可拖动
+  override func mouseMoved(with event: NSEvent) {
+    let point = convert(event.locationInWindow, from: nil)
+    if let index = annotationIndex(at: point, tolerance: 20) {
+      if grabPoint(of: annotations[index], near: point) != nil {
+        NSCursor.resizeLeftRight.set()
+      } else {
+        NSCursor.openHand.set()
+      }
+    } else {
+      NSCursor.crosshair.set()
+    }
   }
 
   override var isFlipped: Bool { false }
@@ -247,17 +272,14 @@ final class ScreenshotOverlayView: NSView {
       return
     }
 
-    // 已选中标注的控制点
-    if let index = selectedAnnotation, index < annotations.count,
-       let grab = grabPoint(of: annotations[index], near: point) {
-      beginAnnotationDrag(index: index, grab: grab, at: point)
-      return
-    }
-
-    // 点中任意标注本体：选中并整体拖动
-    if let index = annotationIndex(at: point) {
+    // 按住已画的形状：靠近端点/角 → 缩放；按在形状身上 → 移动
+    if let index = annotationIndex(at: point, tolerance: 20) {
       selectedAnnotation = index
-      beginAnnotationDrag(index: index, grab: nil, at: point)
+      if let grab = grabPoint(of: annotations[index], near: point) {
+        beginAnnotationDrag(index: index, grab: grab, at: point)
+      } else {
+        beginAnnotationDrag(index: index, grab: nil, at: point)
+      }
       needsDisplay = true
       return
     }
@@ -536,14 +558,14 @@ final class ScreenshotOverlayView: NSView {
     switch annotation.tool {
     case .arrow:
       guard let first = annotation.points.first, let last = annotation.points.last else { return nil }
-      if hypot(point.x - first.x, point.y - first.y) <= 14 { return .start }
-      if hypot(point.x - last.x, point.y - last.y) <= 14 { return .end }
+      if hypot(point.x - first.x, point.y - first.y) <= 24 { return .start }
+      if hypot(point.x - last.x, point.y - last.y) <= 24 { return .end }
     case .rect:
       guard annotation.points.count >= 2 else { return nil }
       let rect = ScreenshotGeometry.rect(from: annotation.points[0], to: annotation.points[1])
       let corners = Self.corners(of: rect)
       for (index, corner) in corners.enumerated()
-      where hypot(point.x - corner.x, point.y - corner.y) <= 14 {
+      where hypot(point.x - corner.x, point.y - corner.y) <= 24 {
         return .corner(index)
       }
     case .pen, .move:
@@ -558,24 +580,27 @@ final class ScreenshotOverlayView: NSView {
   }
 
   /// 命中最上层的标注
-  private func annotationIndex(at point: CGPoint) -> Int? {
-    for index in annotations.indices.reversed() where hitsBody(annotations[index], point) {
+  private func annotationIndex(at point: CGPoint, tolerance: CGFloat = 12) -> Int? {
+    for index in annotations.indices.reversed() where hitsBody(annotations[index], point, tolerance: tolerance) {
       return index
     }
     return nil
   }
 
-  private func hitsBody(_ annotation: ScreenshotAnnotation, _ point: CGPoint) -> Bool {
+  private func hitsBody(_ annotation: ScreenshotAnnotation,
+                        _ point: CGPoint,
+                        tolerance: CGFloat = 12) -> Bool {
     switch annotation.tool {
     case .rect:
       guard annotation.points.count >= 2 else { return false }
       let rect = ScreenshotGeometry.rect(from: annotation.points[0], to: annotation.points[1])
-      return rect.insetBy(dx: -6, dy: -6).contains(point)
+      // 边框附近或内部都算「按在矩形上」
+      return rect.insetBy(dx: -tolerance, dy: -tolerance).contains(point)
     case .arrow:
       guard let start = annotation.points.first, let end = annotation.points.last else { return false }
-      return Self.distance(from: point, toSegment: start, end) <= 12
+      return Self.distance(from: point, toSegment: start, end) <= max(tolerance, 12)
     case .pen:
-      return annotation.points.contains { hypot($0.x - point.x, $0.y - point.y) <= 10 }
+      return annotation.points.contains { hypot($0.x - point.x, $0.y - point.y) <= max(tolerance, 10) }
     case .move:
       return false
     }
