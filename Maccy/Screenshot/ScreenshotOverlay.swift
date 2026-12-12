@@ -10,6 +10,24 @@ final class ScreenshotOverlayView: NSView {
   private let captureScale: CGFloat
 
   var onAction: ((ScreenshotAction) -> Void)?
+  var onToggleTranslation: (() -> Void)?
+  var onCopyTranslation: (() -> Void)?
+  var onSaveTranslation: (() -> Void)?
+
+  enum TranslationDisplay {
+    case idle
+    case loading
+    case ready(NSBitmapImageRep)
+    case failed(String)
+  }
+
+  private(set) var translation: TranslationDisplay = .idle
+  private var showingTranslation = true
+
+  var translatedRep: NSBitmapImageRep? {
+    if case .ready(let rep) = translation { return rep }
+    return nil
+  }
 
   private(set) var selection: CGRect?
   private var annotations: [ScreenshotAnnotation] = []
@@ -66,6 +84,9 @@ final class ScreenshotOverlayView: NSView {
     }
     bar.onUndo = { [weak self] in self?.undo() }
     bar.onAction = { [weak self] action in self?.onAction?(action) }
+    bar.onToggleTranslation = { [weak self] in self?.toggleTranslation() }
+    bar.onCopyTranslation = { [weak self] in self?.onCopyTranslation?() }
+    bar.onSaveTranslation = { [weak self] in self?.onSaveTranslation?() }
     addSubview(bar)
     toolbar = bar
   }
@@ -77,8 +98,12 @@ final class ScreenshotOverlayView: NSView {
 
     if let selection, selection.width > 0.5, selection.height > 0.5 {
       drawDimming(keeping: selection)
+      drawTranslation(in: selection)
       drawSelectionFrame(selection)
-      drawSizeLabel(for: selection)
+      if !isShowingTranslation {
+        drawSizeLabel(for: selection)
+      }
+      drawTranslationStatus(in: selection)
     } else {
       NSColor(calibratedWhite: 0, alpha: 0.45).setFill()
       bounds.fill()
@@ -99,12 +124,50 @@ final class ScreenshotOverlayView: NSView {
     dim.fill()
   }
 
+  /// 把译文原地盖在选区上——和微信截图翻译一样，不另开窗口。
+  private func drawTranslation(in selection: CGRect) {
+    guard isShowingTranslation, let rep = translatedRep, let cgImage = rep.cgImage else { return }
+    NSGraphicsContext.saveGraphicsState()
+    NSBezierPath(rect: selection).addClip()
+    NSImage(cgImage: cgImage, size: selection.size).draw(in: selection)
+    NSGraphicsContext.restoreGraphicsState()
+  }
+
+  private func drawTranslationStatus(in selection: CGRect) {
+    let message: String?
+    switch translation {
+    case .loading:
+      message = "翻译中…（首次会提示下载语言包）"
+    case .failed(let text):
+      message = "翻译失败：\(text)"
+    default:
+      message = nil
+    }
+    guard let message else { return }
+
+    let attributes: [NSAttributedString.Key: Any] = [
+      .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+      .foregroundColor: NSColor.white
+    ]
+    let text = message as NSString
+    let size = text.size(withAttributes: attributes)
+    let box = CGRect(x: selection.midX - size.width / 2 - 12,
+                     y: selection.midY - size.height / 2 - 7,
+                     width: size.width + 24,
+                     height: size.height + 14)
+    let path = NSBezierPath(roundedRect: box, xRadius: 7, yRadius: 7)
+    NSColor(calibratedWhite: 0, alpha: 0.72).setFill()
+    path.fill()
+    text.draw(at: CGPoint(x: box.minX + 12, y: box.minY + 7), withAttributes: attributes)
+  }
+
   private func drawSelectionFrame(_ selection: CGRect) {
     NSColor.controlAccentColor.setStroke()
     let border = NSBezierPath(rect: selection)
     border.lineWidth = 1
     border.stroke()
 
+    guard !isShowingTranslation else { return }
     for handle in ScreenshotGeometry.Handle.allCases {
       let center = handle.point(in: selection)
       let rect = CGRect(x: center.x - 3.5, y: center.y - 3.5, width: 7, height: 7)
@@ -285,6 +348,42 @@ final class ScreenshotOverlayView: NSView {
     toolbar.needsLayout = true
   }
 
+  // MARK: - 翻译显示
+
+  func setTranslationLoading() {
+    translation = .loading
+    toolbar.setMode(.translate)
+    needsDisplay = true
+    updateToolbar()
+  }
+
+  func setTranslationImage(_ rep: NSBitmapImageRep) {
+    translation = .ready(rep)
+    showingTranslation = true
+    toolbar.setMode(.translate)
+    toolbar.setShowingTranslation(true)
+    needsDisplay = true
+    updateToolbar()
+  }
+
+  func setTranslationError(_ message: String) {
+    translation = .failed(message)
+    needsDisplay = true
+    updateToolbar()
+  }
+
+  func toggleTranslation() {
+    guard case .ready = translation else { return }
+    showingTranslation.toggle()
+    toolbar.setShowingTranslation(showingTranslation)
+    needsDisplay = true
+  }
+
+  var isShowingTranslation: Bool {
+    if case .ready = translation { return showingTranslation }
+    return false
+  }
+
   // MARK: - 键盘
 
   override func keyDown(with event: NSEvent) {
@@ -389,6 +488,7 @@ final class ScreenshotOverlayController {
   private let view: ScreenshotOverlayView
   private let onFinish: (ScreenshotAction, NSBitmapImageRep?) -> Void
   private var finished = false
+  private var translationTask: AnyObject?
 
   init(
     screen: NSScreen,
@@ -422,8 +522,15 @@ final class ScreenshotOverlayController {
     panel.setFrame(frame, display: true)
 
     view.onAction = { [weak self] action in
-      self?.finish(action)
+      guard let self else { return }
+      if action == .translate {
+        self.startTranslation()
+        return
+      }
+      self.finish(action)
     }
+    view.onCopyTranslation = { [weak self] in self?.copyTranslated() }
+    view.onSaveTranslation = { [weak self] in self?.saveTranslated() }
   }
 
   func show() {
@@ -432,6 +539,72 @@ final class ScreenshotOverlayController {
     panel.orderFrontRegardless()
     panel.makeFirstResponder(view)
     NSCursor.crosshair.push()
+  }
+
+  // MARK: - 翻译（原地显示）
+
+  private func startTranslation() {
+    guard let rep = view.renderResult(), let cgImage = rep.cgImage else { return }
+    guard #available(macOS 15.0, *) else {
+      view.setTranslationError("需要 macOS 15 或更高版本")
+      return
+    }
+    view.setTranslationLoading()
+
+    let box = ScreenshotImageBox(image: cgImage)
+    Task { @MainActor in
+      do {
+        let document = try await ScreenshotOCRService.recognize(box)
+        let blocks = ScreenshotBlockBuilder.blocks(from: document.items)
+        guard !blocks.isEmpty else {
+          self.view.setTranslationError("没有识别到文字")
+          return
+        }
+        let target = ScreenshotTargetLanguage.resolve(for: blocks.map(\.text)).target
+        let task = ScreenshotTranslationTask(source: nil, target: target)
+        self.translationTask = task
+        task.run(texts: blocks.map(\.text), host: self.view) { [weak self] result in
+          guard let self else { return }
+          switch result {
+          case .success(let texts):
+            guard let composed = ScreenshotTranslationRenderer.compose(
+              base: rep,
+              entries: zip(blocks, texts).map { .init(block: $0.0, translated: $0.1) }
+            ) else {
+              self.view.setTranslationError("译文排版失败")
+              return
+            }
+            self.view.setTranslationImage(composed)
+          case .failure(let error):
+            self.view.setTranslationError(error.localizedDescription)
+          }
+        }
+      } catch {
+        self.view.setTranslationError(error.localizedDescription)
+      }
+    }
+  }
+
+  private func copyTranslated() {
+    guard let rep = view.translatedRep,
+          let png = ScreenshotRenderer.pngData(rep) else { return }
+    let pasteboard = NSPasteboard.general
+    pasteboard.clearContents()
+    pasteboard.setData(png, forType: .png)
+    if let tiff = ScreenshotRenderer.tiffData(rep) {
+      pasteboard.setData(tiff, forType: .tiff)
+    }
+  }
+
+  private func saveTranslated() {
+    guard let rep = view.translatedRep,
+          let data = ScreenshotRenderer.pngData(rep) else { return }
+    let panel = NSSavePanel()
+    panel.allowedContentTypes = [.png]
+    panel.nameFieldStringValue = "翻译_\(Int(Date().timeIntervalSince1970)).png"
+    NSApp.activate(ignoringOtherApps: true)
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    try? data.write(to: url)
   }
 
   private func finish(_ action: ScreenshotAction) {

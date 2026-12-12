@@ -7,7 +7,7 @@ GH="${GH:-$HOME/.local/bin/gh}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="${REPO:-Maccy-Screenshot}"
 VISIBILITY="${VISIBILITY:---public}"
-VERSION="2.8.0-screenshot.2"
+VERSION="2.8.0-screenshot.3"
 TAG="v$VERSION"
 
 cd "$ROOT"

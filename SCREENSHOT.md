@@ -23,7 +23,6 @@ SwiftUI + Combine + `Settings` + `KeyboardShortcuts` + `Clipboard` 全部原样�
 | `ScreenshotPin.swift` | 置顶钉图浮窗（拖动 / 滚轮缩放 / 双击关闭） |
 | `ScreenshotTranslation.swift` | 段落合并 + 系统 Translation 框架翻译（设备端） |
 | `ScreenshotTranslationRenderer.swift` | 译文原地排版：盖住原文、按色块重排译文 |
-| `ScreenshotTranslationWindow.swift` | 翻译窗口：原文/译文切换、复制、存图 |
 | `ScreenshotSession.swift` | 会话编排 + 与 Maccy 的两个回调 |
 
 与宿主只有两个接缝：
