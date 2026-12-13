@@ -90,18 +90,26 @@ final class ScreenshotOverlayView: NSView {
     tracking = area
   }
 
-  /// 悬停在形状上时给光标反馈：端点/角可缩放，本体可拖动
+  /// 悬停在形状上时给光标反馈：端点/角可缩放，本体可拖动；其余情况用普通箭头，
+  /// 只在拖拽框选的过程中才临时换成十字，避免十字挡着不方便点击。
   override func mouseMoved(with event: NSEvent) {
     let point = convert(event.locationInWindow, from: nil)
+
+    if !toolbar.isHidden, toolbar.frame.contains(point) {
+      NSCursor.arrow.set()
+      return
+    }
+
     if let index = annotationIndex(at: point, tolerance: 20) {
       if grabPoint(of: annotations[index], near: point) != nil {
         NSCursor.resizeLeftRight.set()
       } else {
         NSCursor.openHand.set()
       }
-    } else {
-      NSCursor.crosshair.set()
+      return
     }
+
+    NSCursor.arrow.set()
   }
 
   override var isFlipped: Bool { false }
@@ -320,6 +328,7 @@ final class ScreenshotOverlayView: NSView {
 
   private func beginNewSelection(at point: CGPoint) {
     dragMode = .create
+    NSCursor.crosshair.set()
     dragStart = point
     selection = CGRect(origin: point, size: .zero)
     updateToolbar()
@@ -331,6 +340,7 @@ final class ScreenshotOverlayView: NSView {
 
     switch dragMode {
     case .create:
+      NSCursor.crosshair.set()
       selection = ScreenshotGeometry.rect(from: dragStart, to: point)
     case .move:
       var rect = selectionAtDragStart
@@ -405,6 +415,7 @@ final class ScreenshotOverlayView: NSView {
     }
 
     dragMode = .none
+    NSCursor.arrow.set()
     needsDisplay = true
     updateToolbar()
   }
@@ -779,7 +790,6 @@ final class ScreenshotOverlayController {
     panel.makeKeyAndOrderFront(nil)
     panel.orderFrontRegardless()
     panel.makeFirstResponder(view)
-    NSCursor.crosshair.push()
   }
 
   // MARK: - 翻译（原地显示）
@@ -860,7 +870,6 @@ final class ScreenshotOverlayController {
   }
 
   private func close() {
-    NSCursor.pop()
     panel.orderOut(nil)
     panel.contentView = nil
     panel.close()
